@@ -70,7 +70,7 @@ type project struct {
 
 var projects = []project{
 	{"HybridTransformer-MFIF", "ml", "*", "Multi-focus image fusion transformer"},
-	{"OS-nixCfg", "infrastructure", "*** 14", "Multi-platform NixOS configuration"},
+	{"infra-nixCfg", "infrastructure", "*** 14", "Multi-platform NixOS configuration"},
 	{"hs-faust", "functional", "* 5", "Haskell DSL for audio processing"},
 	{"CARLA-Autonomous-Driving", "ml", "*** 18", "Autonomous vehicle simulation"},
 	{"DocAssist-LLM", "ml", "* 8", "RAG-enhanced LLM from scratch"},
