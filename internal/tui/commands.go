@@ -28,21 +28,39 @@ type identity int
 const (
 	// identityDivit is Divit's personal portfolio — `ssh divit@qezta.com`.
 	identityDivit identity = iota
-	// identityQezta is the generic org/company landing — anything else,
-	// e.g. `ssh qezta@qezta.com` or `ssh hi@qezta.com`.
+	// identityQezta is the org/company landing: `ssh hi@qezta.com` or
+	// `ssh hello@qezta.com`.
 	identityQezta
+	// identityUnknown is any other username. Those sessions only get a
+	// short guide (see Guide) pointing at the real entry points.
+	identityUnknown
 )
 
-// identityFor maps a connecting username to a persona. Only "divit" (and
-// the shorthand "div") get the personal portfolio; every other username
-// falls back to the org identity, so callers don't need to guess a single
-// "correct" alias like qezta/hi/hello/guest.
+// Guide returns the message shown to a username that doesn't map to a
+// persona, or "" if the username is recognised.
+func Guide(username string) string {
+	if identityFor(username) != identityUnknown {
+		return ""
+	}
+	return fmt.Sprintf(`Hi %s, there's nothing at that username.
+
+Try one of these:
+  ssh divit@qezta.com   Divit's personal portfolio
+  ssh hi@qezta.com      Qezta org landing
+`, username)
+}
+
+// identityFor maps a connecting username to a persona. "divit"/"div" get
+// the personal portfolio, "hi"/"hello" get the Qezta org landing, and
+// anything else is identityUnknown.
 func identityFor(username string) identity {
 	switch strings.ToLower(strings.TrimSpace(username)) {
 	case "divit", "div":
 		return identityDivit
-	default:
+	case "hi", "hello":
 		return identityQezta
+	default:
+		return identityUnknown
 	}
 }
 
@@ -52,7 +70,7 @@ type project struct {
 
 var projects = []project{
 	{"HybridTransformer-MFIF", "ml", "*", "Multi-focus image fusion transformer"},
-	{"OS-nixCfg", "infrastructure", "*** 14", "Multi-platform NixOS configuration"},
+	{"infra-nixCfg", "infrastructure", "*** 14", "Multi-platform NixOS configuration"},
 	{"hs-faust", "functional", "* 5", "Haskell DSL for audio processing"},
 	{"CARLA-Autonomous-Driving", "ml", "*** 18", "Autonomous vehicle simulation"},
 	{"DocAssist-LLM", "ml", "* 8", "RAG-enhanced LLM from scratch"},
@@ -86,10 +104,10 @@ type orgRepo struct {
 
 var orgRepos = []orgRepo{
 	{"divit", "divit.qezta.com — personal portfolio w/ Gemini-powered RAG chatbot"},
-	{"qezta-website", "Personal site + Qezta company site development base"},
 	{"site", "qezta.com — marketing site for Qezta (under development)"},
 	{"ui", "Shared Svelte component library & design system"},
-	{"infra", "Cloudflare DNS/domain management (Terranix)"},
+	{"infra", "GitHub org, repositories and DNS as code (OpenTofu)"},
+	{"company-framework", "Describe a company in typed Nix; export standard formats"},
 	{"ssh", "This terminal — ssh divit@qezta.com or ssh qezta@qezta.com"},
 }
 
@@ -293,7 +311,7 @@ Level: ███████████░░░ Expert`}
 			execute: func(_ []string) commandResult {
 				return commandResult{output: `Contact Information:
 
-Email:        divitmittal@outlook.in
+Email:        divit@qezta.com
 GitHub:       github.com/DivitMittal
 LinkedIn:     linkedin.com/in/divit-mittal
 HuggingFace:  huggingface.co/divitmittal
@@ -367,7 +385,7 @@ Type 'repos' to see what's public under github.com/Qezta.`}
 					if i > 0 {
 						b.WriteString("\n")
 					}
-					b.WriteString(fmt.Sprintf("%-16s %s", r.name, r.desc))
+					b.WriteString(fmt.Sprintf("%-18s %s", r.name, r.desc))
 				}
 				return commandResult{output: fmt.Sprintf("Qezta Repositories:\n\n%s\n\nAll public: github.com/Qezta", b.String())}
 			},
@@ -378,6 +396,9 @@ Type 'repos' to see what's public under github.com/Qezta.`}
 				return commandResult{output: `Contact:
 
 GitHub Org:  github.com/Qezta
+General:     hello@qezta.com
+Privacy:     privacy@qezta.com
+Legal:       legal@qezta.com
 Security:    security@qezta.com
 Personal:    ssh divit@qezta.com (or divit.qezta.com)`}
 			},

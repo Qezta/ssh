@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/textinput"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"charm.land/bubbles/v2/textinput"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 )
 
 const logo = `      _ _       _ _
@@ -28,16 +28,28 @@ const bannerQezta = logo + `
 qezta.com — under active development. Type 'help' to get started,
 Ctrl+C to disconnect. Looking for Divit? ssh divit@qezta.com`
 
-var (
-	promptStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("212")).Bold(true)
-	errorStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("203"))
-	bannerStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("117"))
-)
+// styles are plain lipgloss v2 styles. Downsampling to the client's color
+// profile happens in the tea.Program (see tea.WithColorProfile in main.go),
+// so nothing here depends on the server's own stdout.
+type styles struct {
+	prompt lipgloss.Style
+	err    lipgloss.Style
+	banner lipgloss.Style
+}
+
+func newStyles() styles {
+	return styles{
+		prompt: lipgloss.NewStyle().Foreground(lipgloss.Color("212")).Bold(true),
+		err:    lipgloss.NewStyle().Foreground(lipgloss.Color("203")),
+		banner: lipgloss.NewStyle().Foreground(lipgloss.Color("117")),
+	}
+}
 
 // Model is the bubbletea model driving one SSH session's terminal.
 type Model struct {
 	username string
 	identity identity
+	styles   styles
 	width    int
 	height   int
 
@@ -55,9 +67,10 @@ func NewModel(username string, width, height int) Model {
 		username = "guest"
 	}
 	id := identityFor(username)
+	st := newStyles()
 
 	ti := textinput.New()
-	ti.Prompt = prompt(username)
+	ti.Prompt = st.prompt.Render(fmt.Sprintf("%s@qezta:~$ ", username))
 	ti.Focus()
 	ti.CharLimit = 256
 
@@ -69,15 +82,12 @@ func NewModel(username string, width, height int) Model {
 	return Model{
 		username: username,
 		identity: id,
+		styles:   st,
 		width:    width,
 		height:   height,
 		input:    ti,
-		lines:    []string{bannerStyle.Render(banner), ""},
+		lines:    []string{st.banner.Render(banner), ""},
 	}
-}
-
-func prompt(username string) string {
-	return promptStyle.Render(fmt.Sprintf("%s@qezta:~$ ", username))
 }
 
 func (m Model) Init() tea.Cmd {
@@ -88,22 +98,22 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-		m.input.Width = m.width - lipgloss.Width(m.input.Prompt) - 1
+		m.input.SetWidth(m.width - lipgloss.Width(m.input.Prompt) - 1)
 		return m, nil
 
-	case tea.KeyMsg:
-		switch msg.Type {
-		case tea.KeyCtrlC, tea.KeyEsc:
+	case tea.KeyPressMsg:
+		switch msg.Keystroke() {
+		case "ctrl+c", "esc":
 			return m, tea.Quit
 
-		case tea.KeyEnter:
+		case "enter":
 			return m.runLine(), nil
 
-		case tea.KeyUp:
+		case "up":
 			m.recallHistory(-1)
 			return m, nil
 
-		case tea.KeyDown:
+		case "down":
 			m.recallHistory(1)
 			return m, nil
 		}
@@ -148,7 +158,7 @@ func (m Model) runLine() Model {
 	case result.clear:
 		m.lines = nil
 	case result.isError:
-		m.lines = append(m.lines, errorStyle.Render(result.output), "")
+		m.lines = append(m.lines, m.styles.err.Render(result.output), "")
 	case result.output != "":
 		m.lines = append(m.lines, result.output, "")
 	default:
@@ -158,7 +168,7 @@ func (m Model) runLine() Model {
 	return m
 }
 
-func (m Model) View() string {
+func (m Model) View() tea.View {
 	var b strings.Builder
 
 	visible := m.lines
@@ -175,5 +185,7 @@ func (m Model) View() string {
 	}
 	b.WriteString(m.input.View())
 
-	return b.String()
+	v := tea.NewView(b.String())
+	v.AltScreen = true
+	return v
 }
