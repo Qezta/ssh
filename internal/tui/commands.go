@@ -396,6 +396,7 @@ Type 'repos' to see what's public under github.com/Qezta.`}
 				return commandResult{output: `Contact:
 
 GitHub Org:  github.com/Qezta
+LinkedIn:    linkedin.com/company/qezta
 General:     hello@qezta.com
 Privacy:     privacy@qezta.com
 Legal:       legal@qezta.com
